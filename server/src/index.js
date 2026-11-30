@@ -11,7 +11,6 @@ app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 
 // ---------- helpers ----------
-
 /** Validate + normalise one reading into a time-series document. */
 function toDoc(r) {
   if (!r || typeof r !== 'object') return { error: 'reading must be an object' };
@@ -38,7 +37,6 @@ function toDoc(r) {
 }
 
 // ---------- routes ----------
-
 app.get('/health', (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));
 
 // Single reading
@@ -82,7 +80,7 @@ app.post('/api/telemetry/batch', async (req, res) => {
   }
 });
 
-// Query readings: /api/telemetry?sensorId=turbine-1&from=ISO&to=ISO&limit=100
+// Query readings: /api/telemetry?sensorId=...&from=...&to=...&limit=...
 app.get('/api/telemetry', async (req, res) => {
   const { sensorId, from, to } = req.query;
   const limit = Math.min(parseInt(req.query.limit || '100', 10) || 100, 5000);
@@ -129,7 +127,6 @@ app.get('/api/sensors', async (_req, res) => {
 });
 
 // ---------- boot ----------
-
 (async () => {
   try {
     await connect();
@@ -139,7 +136,6 @@ app.get('/api/sensors', async (_req, res) => {
     process.exit(1);
   }
   const server = app.listen(PORT, () => console.log(`[api] listening on http://localhost:${PORT}`));
-
   const shutdown = async () => {
     server.close();
     await close();

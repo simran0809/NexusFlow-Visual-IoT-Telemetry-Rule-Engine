@@ -58,7 +58,10 @@ export function serializeGraph(nodes, edges) {
   };
 }
 
-export default function App() {
+import React from 'react';
+import { Canvas } from './components/Canvas';
+
+export default function App() { return <Canvas />;
   const saved = useRef(loadSaved()).current;
   const [nodes, setNodes, onNodesChange] = useNodesState(saved.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(saved.edges);
