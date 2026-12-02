@@ -41,6 +41,7 @@ Open http://localhost:5173. Drag nodes from the left palette, connect handles, e
 | POST | `/api/telemetry/batch` | `{readings:[...]}` up to 5000 per call |
 | GET | `/api/telemetry?sensorId=&from=&to=&limit=` | query readings (newest first) |
 | GET | `/api/sensors` | distinct sensors + latest value |
+| `/api/rules`, `/api/audit`, `/api/alerts`, `/api/dryrun` | rule deployment, audit, alerts, and dry-run operations |
 
 Quick test:
 ```bash
