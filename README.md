@@ -11,6 +11,8 @@ NexusFlow provides a visual interface for building telemetry pipelines and evalu
 
 ## Run on localhost (3 terminals)
 
+Set `USE_IN_MEMORY=1` in `server/.env` to use MongoDB Memory Server without a separate MongoDB installation.
+
 ```bash
 # Terminal 1: API  (http://localhost:4000)
 cd server
