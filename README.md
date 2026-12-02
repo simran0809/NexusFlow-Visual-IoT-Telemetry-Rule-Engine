@@ -1,4 +1,4 @@
-# Visual Graph Builder: Week 1 (Foundation & Canvas)
+# NexusFlow: Visual IoT Telemetry and Rule Engine
 
 - **Backend** (`server/`): Express + MongoDB 5.0+ Time-Series collection, high-throughput ingestion, mock sensor generator
 - **Frontend** (`client/`): React + React Flow drag-and-drop canvas with Data Source / Math / Action nodes and JSON export
