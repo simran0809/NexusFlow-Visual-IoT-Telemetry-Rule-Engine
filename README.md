@@ -3,6 +3,8 @@
 - **Backend** (`server/`): Express + MongoDB 5.0+ Time-Series collection, high-throughput ingestion, mock sensor generator
 - **Frontend** (`client/`): React + React Flow drag-and-drop canvas with Data Source / Math / Action nodes and JSON export
 
+NexusFlow provides a visual interface for building telemetry pipelines and evaluating alert rules without changing backend application code.
+
 ## Prerequisites
 - Node.js 18+
 - MongoDB 5.0+ running locally (`mongodb://127.0.0.1:27017`), or a free MongoDB Atlas URI
