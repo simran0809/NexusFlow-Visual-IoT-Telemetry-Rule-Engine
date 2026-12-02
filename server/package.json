@@ -1,5 +1,5 @@
 {
-  "name": "vgb-server",
+  "name": "nexusflow-server",
   "version": "1.0.0",
   "description": "NexusFlow backend: Express telemetry ingestion, rule engine, and MongoDB Time-Series storage",
   "main": "src/index.js",
