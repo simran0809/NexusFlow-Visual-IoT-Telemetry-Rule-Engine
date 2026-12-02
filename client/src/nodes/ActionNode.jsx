@@ -1,13 +1,16 @@
 import { Handle, Position, useReactFlow } from '@xyflow/react';
 
-export default function ActionNode({ id, data }) {
+export default function ActionNode({ id, data, selected }) {
   const { updateNodeData } = useReactFlow();
   const kind = data.actionType || 'alert';
 
   return (
-    <div className="vgb-node vgb-action">
+    <div className={`vgb-node vgb-action ${selected ? 'is-selected' : ''}`}>
       <Handle type="target" position={Position.Left} />
-      <div className="vgb-node-title">⚡ Action Trigger</div>
+      <div className="vgb-node-header">
+        <div className="vgb-node-title">⚡ Action Trigger</div>
+        <span className="vgb-chip chip-action">ACT</span>
+      </div>
       <label>
         Type
         <select

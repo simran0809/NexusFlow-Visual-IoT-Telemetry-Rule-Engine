@@ -1,86 +1,166 @@
-// src/components/Inspector.jsx
-import React, { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useReactFlow } from '@xyflow/react';
+import { MATH_OPS } from '../nodes/MathNode.jsx';
 
-/**
- * Simple inspector that shows a form for the selected node's data.
- * It updates the node in the React Flow state via setNodes callback.
- */
-export const Inspector = ({ node, setNodes }) => {
-  const { register, handleSubmit, reset } = useForm();
-  const [open, setOpen] = useState(false);
+/** Inspector drawer synchronized with the currently selected node. */
+export default function Inspector({ selectedNode, onClose }) {
+  const { updateNodeData } = useReactFlow();
 
-  useEffect(() => {
-    if (node) {
-      reset(node.data);
-      setOpen(true);
-    } else {
-      setOpen(false);
-    }
-  }, [node, reset]);
+  if (!selectedNode) return null;
+  const data = selectedNode.data || {};
 
-  const onSubmit = (data) => {
-    setNodes((nds) =>
-      nds.map((n) => {
-        if (n.id === node.id) {
-          return { ...n, data: { ...n.data, ...data } };
-        }
-        return n;
-      })
-    );
+  const updateField = (field, rawValue, isNumeric = false) => {
+    const value = isNumeric ? (rawValue === '' ? '' : Number(rawValue)) : rawValue;
+    updateNodeData(selectedNode.id, { [field]: value });
   };
 
-  if (!open) return null;
+  const renderFields = () => {
+    switch (selectedNode.type) {
+      case 'dataSource':
+        return (
+          <label>
+            Sensor ID
+            <input
+              className="nodrag"
+              value={data.sensorId || ''}
+              onChange={(e) => updateField('sensorId', e.target.value)}
+              placeholder="turbine-1.temp"
+            />
+          </label>
+        );
+      case 'math': {
+        const currentOp = MATH_OPS.find((o) => o.value === data.operation) || MATH_OPS[0];
+        return (
+          <>
+            <label>
+              Operation
+              <select
+                value={currentOp.value}
+                onChange={(e) => {
+                  const next = MATH_OPS.find((o) => o.value === e.target.value);
+                  updateNodeData(selectedNode.id, {
+                    operation: next.value,
+                    [next.param]: data[next.param] ?? next.def,
+                  });
+                }}
+              >
+                {MATH_OPS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              {currentOp.paramLabel}
+              <input
+                type="number"
+                value={data[currentOp.param] ?? currentOp.def}
+                onChange={(e) => updateField(currentOp.param, e.target.value, true)}
+              />
+            </label>
+
+            {currentOp.value === 'threshold' && (
+              <label>
+                Comparator
+                <select
+                  value={data.comparator || '>'}
+                  onChange={(e) => updateField('comparator', e.target.value)}
+                >
+                  <option value=">">&gt; Greater than</option>
+                  <option value="<">&lt; Less than</option>
+                  <option value=">=">&gt;= At least</option>
+                  <option value="<=">&lt;= At most</option>
+                  <option value="==">== Equal</option>
+                </select>
+              </label>
+            )}
+          </>
+        );
+      }
+      case 'action': {
+        const kind = data.actionType || 'alert';
+        return (
+          <>
+            <label>
+              Action Type
+              <select
+                value={kind}
+                onChange={(e) => updateField('actionType', e.target.value)}
+              >
+                <option value="alert">Alert (log)</option>
+                <option value="webhook">Webhook POST</option>
+              </select>
+            </label>
+
+            {kind === 'webhook' ? (
+              <>
+                <label>
+                  Webhook URL
+                  <input
+                    value={data.url || ''}
+                    onChange={(e) => updateField('url', e.target.value)}
+                    placeholder="https://example.com/hook"
+                  />
+                </label>
+                <label>
+                  Payload (JSON)
+                  <textarea
+                    value={data.payload || '{}'}
+                    onChange={(e) => updateField('payload', e.target.value)}
+                    rows={3}
+                  />
+                </label>
+              </>
+            ) : (
+              <label>
+                Alert Message
+                <input
+                  value={data.message || ''}
+                  onChange={(e) => updateField('message', e.target.value)}
+                  placeholder="Turbine overheating!"
+                />
+              </label>
+            )}
+
+            <label>
+              Cooldown (sec)
+              <input
+                type="number"
+                min="0"
+                value={data.cooldown ?? 0}
+                onChange={(e) => updateField('cooldown', e.target.value, true)}
+              />
+            </label>
+          </>
+        );
+      }
+      default:
+        return null;
+    }
+  };
+
+  const title =
+    selectedNode.type === 'dataSource'
+      ? 'Data Source'
+      : selectedNode.type === 'math'
+        ? 'Math Operation'
+        : 'Action Trigger';
 
   return (
-    <div className="inspector dark">
-      <h4>Inspector – {node.type}</h4>
-      <form onSubmit={handleSubmit(onSubmit)}>
-        {/* Dynamically render fields based on node type */}
-        {node.type === 'dataSource' && (
-          <>
-            <label>Sensor ID
-              <input {...register('sensorId')} />
-            </label>
-            <label>Metric
-              <input {...register('metric')} />
-            </label>
-          </>
-        )}
-        {node.type === 'math' && (
-          <>
-            <label>Operation
-              <select {...register('operation')}>
-                <option value="movingAvg">Moving Avg</option>
-                <option value="threshold">Threshold</option>
-                <option value="delta">Delta</option>
-                <option value="clamp">Clamp</option>
-              </select>
-            </label>
-            {/* Params are free‑form JSON for simplicity */}
-            <label>Params (JSON)
-              <input {...register('params')} placeholder="{\"window\":5}" />
-            </label>
-          </>
-        )}
-        {node.type === 'action' && (
-          <>
-            <label>Action
-              <select {...register('action')}>
-                <option value="webhook">Webhook POST</option>
-                <option value="alert">Alert (SMS/Email)</option>
-              </select>
-            </label>
-            <label>URL (if webhook)
-              <input {...register('config.url')} />
-            </label>
-            <label>Cooldown (s)
-              <input type="number" {...register('config.cooldown')} />
-            </label>
-          </>
-        )}
-        <button type="submit">Save</button>
+    <aside className="inspector" aria-label="Node inspector">
+      <header>
+        <div className="inspector-heading">
+          <span className={`node-tag node-tag-${selectedNode.type}`}>{selectedNode.id}</span>
+          <h3>{title}</h3>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close inspector">
+          ✕
+        </button>
+      </header>
+      <form className="inspector-form" onSubmit={(e) => e.preventDefault()}>
+        {renderFields()}
       </form>
-    </div>
+    </aside>
   );
-};
+}

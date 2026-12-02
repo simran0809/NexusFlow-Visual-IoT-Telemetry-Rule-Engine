@@ -8,7 +8,7 @@ export const MATH_OPS = [
   { value: 'scale', label: 'Scale (× factor)', param: 'factor', paramLabel: 'Factor', def: 1 },
 ];
 
-export default function MathNode({ id, data }) {
+export default function MathNode({ id, data, selected }) {
   const { updateNodeData } = useReactFlow();
   const op = MATH_OPS.find((o) => o.value === data.operation) || MATH_OPS[0];
 
@@ -18,9 +18,12 @@ export default function MathNode({ id, data }) {
   };
 
   return (
-    <div className="vgb-node vgb-math">
+    <div className={`vgb-node vgb-math ${selected ? 'is-selected' : ''}`}>
       <Handle type="target" position={Position.Left} />
-      <div className="vgb-node-title">🧮 Math Operation</div>
+      <div className="vgb-node-header">
+        <div className="vgb-node-title">🧮 Math Operation</div>
+        <span className="vgb-chip chip-math">OP</span>
+      </div>
       <label>
         Operation
         <select className="nodrag" value={op.value} onChange={onOpChange}>

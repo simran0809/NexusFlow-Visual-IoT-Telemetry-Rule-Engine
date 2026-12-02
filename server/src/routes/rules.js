@@ -1,55 +1,51 @@
-// server/src/routes/rules.js
+// routes/rules.js
 const express = require('express');
 const router = express.Router();
-const ruleCompiler = require('../services/RuleCompilerService');
-const TelemetryIngestor = require('../services/TelemetryIngestor');
+const { deployRule, rollbackRule } = require('../services/RuleRegistry');
 
-// Deploy a new rule (expects serialized graph JSON)
+// Deploy a new rule version. Body: { ruleId, graph }
 router.post('/deploy', async (req, res) => {
-  const rule = req.body;
-  if (!rule.ruleId) return res.status(400).json({ error: 'ruleId is required' });
+  const { ruleId, graph } = req.body;
+  if (!ruleId || !graph) return res.status(400).json({ error: 'ruleId and graph required' });
   try {
-    await ruleCompiler.deploy(rule);
-    res.json({ status: 'deployed', ruleId: rule.ruleId });
+    const result = await deployRule(ruleId, graph);
+    res.json({ success: true, version: result.version });
   } catch (e) {
-    console.error('Deploy error', e);
+    console.error(e);
     res.status(500).json({ error: e.message });
   }
 });
 
-router.post('/undeploy', (req, res) => {
-  const { ruleId } = req.body;
-  ruleCompiler.undeploy(ruleId);
-  res.json({ status: 'undeployed', ruleId });
+// Rollback to a previous version
+router.post('/:ruleId/rollback', async (req, res) => {
+  const { ruleId } = req.params;
+  const { targetVersion } = req.body;
+  if (!targetVersion) return res.status(400).json({ error: 'targetVersion required' });
+  try {
+    const result = await rollbackRule(ruleId, targetVersion);
+    res.json({ success: true, version: result.version });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: e.message });
+  }
 });
 
-// Dry‑run – run the rule against recent telemetry without side‑effects
-router.post('/dryrun', async (req, res) => {
-  const { ruleId, durationSec = 30 } = req.body;
-  const rule = await req.app.locals.db.collection('ruleVersions').findOne({ ruleId, latest: true });
-  if (!rule) return res.status(404).json({ error: 'Rule not found' });
-  // Pull recent telemetry (last durationSec seconds)
-  const now = new Date();
-  const from = new Date(now.getTime() - durationSec * 1000);
-  const telemetry = await req.app.locals.db
-    .collection('telemetry')
-    .find({ 'metadata.timestamp': { $gte: from } })
-    .toArray();
-  // Simulate by feeding values into the pipeline (without action side‑effects)
-  const tempCompiler = new (require('../services/RuleCompilerService').constructor)();
-  const pipeline$ = tempCompiler.buildPipeline(rule);
-  const results = [];
-  const sub = pipeline$.subscribe((payload) => results.push(payload));
-  telemetry.forEach((doc) => {
-    // find the source node id for this sensor (simple match on sensorId)
-    const sourceNode = rule.nodes.find((n) => n.type === 'dataSource' && n.data.sensorId === doc.metadata.sensorId);
-    if (sourceNode) {
-      const srcSubject = tempCompiler.buildPipeline({ ruleId, nodes: [sourceNode], edges: [] })._subjects?.[sourceNode.id]; // not accessible, fallback simple emit
-    }
-  });
-  // For brevity just return empty result set – full implementation would route values properly.
-  sub.unsubscribe();
-  res.json({ dryRun: true, simulatedEvents: results.length });
+// List versions for a rule
+router.get('/:ruleId/versions', async (req, res) => {
+  const { ruleId } = req.params;
+  const { getDb } = require('../db');
+  try {
+    const db = await getDb();
+    const versions = await db.collection('rules')
+      .find({ ruleId })
+      .project({ version: 1, createdAt: 1, _id: 0 })
+      .sort({ version: -1 })
+      .toArray();
+    res.json({ ruleId, versions });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: e.message });
+  }
 });
 
 module.exports = router;

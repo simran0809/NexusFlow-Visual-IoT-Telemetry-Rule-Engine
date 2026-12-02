@@ -1,3 +1,4 @@
+// Export node types mapping for React Flow
 import DataSourceNode from './DataSourceNode.jsx';
 import MathNode from './MathNode.jsx';
 import ActionNode from './ActionNode.jsx';
@@ -8,9 +9,9 @@ export const nodeTypes = {
   action: ActionNode,
 };
 
-// Default `data` for each node type when dropped on the canvas.
+// Provide default data shape for each node type (used when new node is dropped)
 export const defaultData = {
   dataSource: { sensorId: '' },
-  math: { operation: 'movingAverage', window: 5 },
-  action: { actionType: 'alert', message: '' },
+  math: { operation: 'movingAverage', window: 5, threshold: 0, comparator: '>', min: 0, max: 100 },
+  action: { actionType: 'webhook', url: '', payload: '{}', severity: 'info', cooldown: 0 },
 };

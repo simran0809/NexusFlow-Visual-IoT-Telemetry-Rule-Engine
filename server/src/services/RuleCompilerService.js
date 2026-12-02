@@ -1,137 +1,185 @@
-// server/src/services/RuleCompilerService.js
-const { Subject, merge } = require('rxjs');
-const { map, filter, scan, bufferCount, throttleTime, tap } = require('rxjs/operators');
-const topologicalSort = require('topological-sort');
+// RuleCompilerService.js
+// Parses a rule graph JSON, builds an RxJS pipeline, and returns an Observable.
+// Uses Subject per data source and connects operators according to node types.
+
+const { Subject, from } = require('rxjs');
+const { map, filter, scan, bufferCount, throttleTime, share } = require('rxjs/operators');
 
 /**
- * Service that converts a serialized graph (nodes + edges) into an RxJS pipeline.
- * It keeps a map of live pipelines keyed by ruleId so they can be hot‑swapped.
+ * Validate that the graph is a DAG and contains only allowed connections.
+ * Throws an Error with a descriptive message if invalid.
  */
-class RuleCompilerService {
-  constructor() {
-    this.rules = new Map(); // ruleId => { pipeline$, subscription }
+function validateGraph(graph) {
+  const { nodes, edges } = graph;
+  // Build adjacency list
+  const adj = {};
+  nodes.forEach(n => (adj[n.id] = []));
+  edges.forEach(e => {
+    if (!adj[e.source]) throw new Error(`Invalid edge source ${e.source}`);
+    adj[e.source].push(e.target);
+  });
+  // Detect cycles via DFS
+  const visited = new Set();
+  const recStack = new Set();
+  function dfs(v) {
+    if (recStack.has(v)) throw new Error('Graph contains a cycle');
+    if (visited.has(v)) return;
+    visited.add(v);
+    recStack.add(v);
+    for (const nb of adj[v]) dfs(nb);
+    recStack.delete(v);
   }
+  nodes.forEach(n => dfs(n.id));
+  // Additional rule‑specific validation could be added here.
+}
 
-  /** Build an RxJS Observable pipeline from a rule graph */
-  buildPipeline(rule) {
-    const { nodes, edges, ruleId } = rule;
-    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-    // Topologically sort node ids based on edges (source -> target)
-    const sortedIds = topologicalSort(
-      nodes.map((n) => n.id),
-      edges.map((e) => [e.source, e.target])
-    );
-    const subjects = {};
-    // Create a Subject for each Data Source node (acts as source of raw values)
-    sortedIds.forEach((id) => {
-      const node = nodeMap.get(id);
-      if (node.type === 'dataSource') subjects[id] = new Subject();
-    });
-    // Build operators per node and wire them together
-    sortedIds.forEach((id) => {
-      const node = nodeMap.get(id);
-      const upstream = edges
-        .filter((e) => e.target === id)
-        .map((e) => subjects[e.source]);
-      let out$;
-      switch (node.type) {
-        case 'dataSource':
-          out$ = subjects[id]; // raw source
-          break;
-        case 'math':
-          out$ = merge(...upstream).pipe(this._mathOperator(node.data));
-          break;
-        case 'action':
-          out$ = merge(...upstream).pipe(this._actionOperator(node.data, ruleId, id));
-          break;
-        default:
-          out$ = merge(...upstream);
-      }
-      subjects[id] = out$; // expose for downstream nodes
-    });
-    // Return a merged observable of all action nodes (the observable that fires rule events)
-    const actionStreams = nodes
-      .filter((n) => n.type === 'action')
-      .map((n) => subjects[n.id]);
-    return merge(...actionStreams);
+/**
+ * Topologically sort the graph nodes.
+ * Returns an array of node ids in execution order.
+ */
+function topologicalSort(graph) {
+  const { nodes, edges } = graph;
+  const indeg = {};
+  nodes.forEach(n => (indeg[n.id] = 0));
+  edges.forEach(e => indeg[e.target]++);
+  const queue = [];
+  for (const id in indeg) if (indeg[id] === 0) queue.push(id);
+  const order = [];
+  while (queue.length) {
+    const v = queue.shift();
+    order.push(v);
+    edges
+      .filter(e => e.source === v)
+      .forEach(e => {
+        indeg[e.target]--;
+        if (indeg[e.target] === 0) queue.push(e.target);
+      });
   }
+  if (order.length !== nodes.length) throw new Error('Cycle detected during topological sort');
+  return order;
+}
 
-  /** Math / filter operator factory based on node data */
-  _mathOperator(cfg) {
-    const { operation, params = {} } = cfg;
-    switch (operation) {
-      case 'movingAvg':
-        return scan((acc, val) => {
-          acc.push(val);
-          if (acc.length > (params.window || 5)) acc.shift();
-          const sum = acc.reduce((a, b) => a + b, 0);
-          return sum / acc.length;
-        }, []);
-      case 'threshold':
-        return filter((v) => {
-          const op = params.operator || '>';
-          const target = params.value || 0;
-          // simple eval – safe because values are numbers
-          // eslint-disable-next-line no-eval
-          return eval(`${v} ${op} ${target}`);
-        });
-      case 'delta':
-        return scan((prev, cur) => (prev === null ? 0 : cur - prev), null);
-      case 'clamp':
-        return map((v) => Math.min(Math.max(v, params.min ?? 0), params.max ?? 100));
-      default:
-        return map((v) => v);
+/**
+ * Build an RxJS pipeline based on the node definitions.
+ * Returns a Subject that external code can feed data into (for DataSource nodes).
+ */
+function buildPipeline(ruleGraph) {
+  validateGraph(ruleGraph);
+  const order = topologicalSort(ruleGraph);
+  const nodeMap = {};
+  // Create a Subject for each DataSource node
+  ruleGraph.nodes.forEach(node => {
+    if (node.type === 'dataSource') {
+      nodeMap[node.id] = new Subject();
     }
+  });
+
+  // Helper to get observable for a node (creates lazily if needed)
+  function getObservable(nodeId) {
+    if (nodeMap[nodeId]) return nodeMap[nodeId];
+    const node = ruleGraph.nodes.find(n => n.id === nodeId);
+    if (!node) throw new Error(`Node ${nodeId} not found`);
+    // Gather upstream observables
+    const upstreamEdges = ruleGraph.edges.filter(e => e.target === nodeId);
+    const upstreamObs = upstreamEdges.map(e => getObservable(e.source));
+    let obs = from([]);
+    if (upstreamObs.length === 1) {
+      obs = upstreamObs[0];
+    } else if (upstreamObs.length > 1) {
+      // merge multiple streams
+      const { merge } = require('rxjs');
+      obs = merge(...upstreamObs);
+    }
+    // Apply operator based on node.type and node.data
+    switch (node.type) {
+      case 'math':
+        obs = applyMathOperator(obs, node.data);
+        break;
+      case 'action':
+        // Action nodes are side‑effects; we simply tap and forward the payload.
+        const { tap } = require('rxjs/operators');
+        obs = obs.pipe(
+          tap(payload => {
+            // Emit a live event via WebSocket (handled elsewhere)
+            // Placeholder – the caller will subscribe and emit to socket.
+          })
+        );
+        break;
+      default:
+        throw new Error(`Unsupported node type ${node.type}`);
+    }
+    // Share so downstream branches see same events
+    nodeMap[nodeId] = obs.pipe(share());
+    return nodeMap[nodeId];
   }
 
-  /** Action operator – currently supports webhook and alert (mock log) */
-  _actionOperator(cfg, ruleId, nodeId) {
-    const { action, config = {} } = cfg;
-    switch (action) {
-      case 'webhook':
-        return tap(async (value) => {
-          try {
-            await fetch(config.url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ ruleId, nodeId, payload: value, template: config.payloadTemplate }),
-            });
-          } catch (e) {
-            // push to dead‑letter collection
-            const { logDeadLetter } = require('../services/DeadLetterService');
-            await logDeadLetter({ ruleId, nodeId, error: e.message, payload: value });
+  // Build pipelines for all nodes according to order
+  order.forEach(id => getObservable(id));
+
+  return nodeMap; // map of nodeId => observable/subject
+}
+
+function applyMathOperator(source$, data = {}) {
+  const op = data.op || data.operation;
+  switch (op) {
+    case 'movingAverage': {
+      const win = Math.max(1, Number(data.window) || 5);
+      return source$.pipe(
+        bufferCount(win, 1),
+        map(arr => arr.reduce((a, b) => a + b, 0) / arr.length)
+      );
+    }
+    case 'min': {
+      const win = Math.max(1, Number(data.window) || 10);
+      return source$.pipe(
+        bufferCount(win, 1),
+        map(arr => Math.min(...arr))
+      );
+    }
+    case 'max': {
+      const win = Math.max(1, Number(data.window) || 10);
+      return source$.pipe(
+        bufferCount(win, 1),
+        map(arr => Math.max(...arr))
+      );
+    }
+    case 'scale': {
+      const factor = Number(data.factor ?? 1);
+      return source$.pipe(map(v => v * factor));
+    }
+    case 'threshold':
+      return source$.pipe(
+        filter(v => {
+          const cmp = data.comparator || '>';
+          const val = Number(data.threshold ?? 0);
+          switch (cmp) {
+            case '>':
+              return v > val;
+            case '<':
+              return v < val;
+            case '>=':
+              return v >= val;
+            case '<=':
+              return v <= val;
+            case '==':
+              return v == val;
+            default:
+              return false;
           }
-        });
-      case 'alert':
-        return tap((value) => {
-          console.log(`[ALERT] Rule ${ruleId} – node ${nodeId} – value: ${value}`);
-          // Could also store in dead‑letter for audit
-        });
-      default:
-        return tap(() => {});
-    }
-  }
-
-  /** Deploy a rule – hot‑swap if it already exists */
-  async deploy(rule) {
-    if (this.rules.has(rule.ruleId)) this.undeploy(rule.ruleId);
-    const pipeline$ = this.buildPipeline(rule);
-    const sub = pipeline$.subscribe((payload) => {
-      // Emit to websocket manager for live UI
-      const { wsManager } = require('../wsManager');
-      wsManager.broadcast(JSON.stringify({ type: 'ruleFire', ruleId: rule.ruleId, payload }));
-    });
-    this.rules.set(rule.ruleId, { pipeline$, sub });
-  }
-
-  /** Undeploy a rule, cleaning up subscription */
-  undeploy(ruleId) {
-    const entry = this.rules.get(ruleId);
-    if (entry) {
-      entry.sub.unsubscribe();
-      this.rules.delete(ruleId);
-    }
+        })
+      );
+    case 'delta':
+      return source$.pipe(
+        scan((prev, cur) => ({ delta: cur - prev.cur, cur }), { delta: 0, cur: 0 }),
+        map(res => res.delta)
+      );
+    case 'clamp':
+      return source$.pipe(
+        map(v => Math.min(Math.max(v, Number(data.min ?? 0)), Number(data.max ?? 100)))
+      );
+    default:
+      throw new Error(`Unsupported math operator ${op}`);
   }
 }
 
-module.exports = new RuleCompilerService();
+module.exports = { buildPipeline, validateGraph, topologicalSort };
