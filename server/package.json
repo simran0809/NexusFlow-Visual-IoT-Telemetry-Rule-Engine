@@ -1,7 +1,7 @@
 {
   "name": "vgb-server",
   "version": "1.0.0",
-  "description": "Visual Graph Builder - Week 1 backend: Express ingestion + MongoDB Time-Series",
+  "description": "NexusFlow backend: Express telemetry ingestion, rule engine, and MongoDB Time-Series storage",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
