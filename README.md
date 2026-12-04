@@ -7,30 +7,26 @@ NexusFlow provides a visual interface for building telemetry pipelines and evalu
 
 ## Prerequisites
 - Node.js 18+
-- MongoDB 5.0+ running locally (`mongodb://127.0.0.1:27017`), or a free MongoDB Atlas URI
+- MongoDB 5.0+ running locally (`mongodb://127.0.0.1:27017`) or a MongoDB Atlas URI; alternatively, use the in-memory database for local development
 
-## Run on localhost (3 terminals)
+## Run on localhost
 
-Set `USE_IN_MEMORY=1` in `server/.env` to use MongoDB Memory Server without a separate MongoDB installation.
+For local development without installing MongoDB, set `USE_IN_MEMORY=1` in `server/.env`. The in-memory database is reset when the API server stops. To use a persistent MongoDB instance, leave `USE_IN_MEMORY=0` and configure `MONGO_URI`.
 
 ```bash
-# Terminal 1: API  (http://localhost:4000)
+# Terminal 1: API (http://localhost:4000)
 cd server
 npm install
-cp .env.example .env        # edit MONGO_URI if needed
+cp .env.example .env        # edit USE_IN_MEMORY or MONGO_URI as needed
 npm start
 
-# Terminal 2: mock sensors (optional, pushes fake turbine data)
-cd server
-npm run mock                # or: node scripts/mockSensor.js --hz 5 --sensors 4
-
-# Terminal 3: canvas  (http://localhost:5173)
+# Terminal 2: canvas (http://localhost:5173)
 cd client
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Drag nodes from the left palette, connect handles, edit fields inside nodes, and use **Show JSON / Download JSON** to see the serialized graph. The graph autosaves in your browser.
+Open http://localhost:5173. Drag nodes from the left palette, connect handles, and edit their fields. Use **Inspect JSON** or **Download JSON** to view or export the graph; the graph autosaves in your browser. To generate sample telemetry, start the optional mock sensor in another terminal with `cd server && npm run mock`.
 
 ## API
 
@@ -52,5 +48,4 @@ curl -XPOST localhost:4000/api/telemetry -H 'content-type: application/json' \
 ## Time-Series design
 Collection `telemetry`: `timeField: timestamp`, `metaField: metadata {sensorId, deviceType, unit}`, `granularity: seconds`, plus a secondary index on `metadata.sensorId + timestamp`. Set `TELEMETRY_TTL_SECONDS` in `.env` to auto-expire old data.
 
-## Next (Week 2+)
-RxJS stream compiler, WebSocket broadcast of live metrics and alerts.
+The rule engine supports visual pipeline validation, deployment, dry runs, audit history, alerts, and live WebSocket events.
