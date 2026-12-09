@@ -26,7 +26,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Drag nodes from the left palette, connect handles, and edit their fields. Use **Inspect JSON** or **Download JSON** to view or export the graph; the graph autosaves in your browser. To generate sample telemetry, start the optional mock sensor in another terminal with `cd server && npm run mock`.
+Open http://localhost:5173 for the rule studio, or http://localhost:5173/landing.html for the NexusFlow landing page. In the studio, drag nodes from the left palette, connect handles, and edit their fields. Use **Inspect JSON** or **Download JSON** to view or export the graph; the graph autosaves in your browser. To generate sample telemetry, start the optional mock sensor in another terminal with `cd server && npm run mock`.
 
 ## API
 
