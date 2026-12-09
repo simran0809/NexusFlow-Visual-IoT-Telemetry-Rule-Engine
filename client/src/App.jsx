@@ -265,6 +265,7 @@ export default function App() {
             <span className="brand-sub">IoT Telemetry Rule Studio</span>
           </div>
         </div>
+        <a className="studio-dashboard-link" href="/">← Telemetry dashboard</a>
 
         <p className="muted">Drag modules onto the cockpit canvas or double-click to spawn, then wire handles.</p>
 

@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+async function fetchJson(url) {
+  const response = await fetch(url);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
+}
+
+function formatTime(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+}
+
+export default function Dashboard() {
+  const [data, setData] = useState({ sensors: [], readings: [], alerts: [] });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [updatedAt, setUpdatedAt] = useState(null);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [sensorData, telemetryData, alertData] = await Promise.all([
+        fetchJson('/api/sensors'),
+        fetchJson('/api/telemetry?limit=8'),
+        fetchJson('/api/alerts'),
+      ]);
+      setData({
+        sensors: sensorData.sensors || [],
+        readings: telemetryData.readings || [],
+        alerts: alertData.alerts || [],
+      });
+      setError('');
+      setUpdatedAt(new Date());
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const interval = setInterval(refresh, 30000);
+    return () => clearInterval(interval);
+  }, [refresh]);
+
+  const totalReadings = useMemo(
+    () => data.sensors.reduce((total, sensor) => total + (sensor.count || 0), 0),
+    [data.sensors]
+  );
+
+  return (
+    <div className="dashboard-page">
+      <header className="dashboard-header">
+        <a className="dashboard-brand" href="/" aria-label="NexusFlow dashboard">
+          <span className="brand-mark">NF</span>
+          <span>
+            <strong>NexusFlow</strong>
+            <small>TELEMETRY OVERVIEW</small>
+          </span>
+        </a>
+        <nav className="dashboard-nav" aria-label="Main navigation">
+          <a className="dashboard-nav-active" href="/">Overview</a>
+          <a href="/studio">Rule Studio</a>
+        </nav>
+        <div className="dashboard-header-actions">
+          <span className={`service-status ${error ? 'service-offline' : ''}`}>
+            <span />
+            {error ? 'API unavailable' : loading ? 'Connecting…' : 'System online'}
+          </span>
+          <button type="button" onClick={refresh} disabled={loading}>
+            {loading ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
+      </header>
+
+      <main className="dashboard-content">
+        <section className="dashboard-intro">
+          <div>
+            <p className="dashboard-eyebrow">NEXUSFLOW / OPERATIONS</p>
+            <h1>Telemetry dashboard</h1>
+            <p className="dashboard-subtitle">
+              Monitor connected sensors, incoming readings, and alert activity.
+            </p>
+          </div>
+          <p className="dashboard-updated">
+            {updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : 'Waiting for data'}
+          </p>
+        </section>
+
+        {error && (
+          <div className="dashboard-error" role="alert">
+            <strong>Couldn’t load dashboard data.</strong> {error}
+          </div>
+        )}
+
+        <section className="dashboard-stats" aria-label="Telemetry summary">
+          <article className="dashboard-stat">
+            <span className="stat-icon stat-cyan">◉</span>
+            <div><p>Connected sensors</p><strong>{data.sensors.length}</strong></div>
+            <span className="stat-caption">Unique sensor streams</span>
+          </article>
+          <article className="dashboard-stat">
+            <span className="stat-icon stat-violet">⌁</span>
+            <div><p>Telemetry readings</p><strong>{totalReadings.toLocaleString()}</strong></div>
+            <span className="stat-caption">Readings stored across sensors</span>
+          </article>
+          <article className="dashboard-stat">
+            <span className="stat-icon stat-amber">!</span>
+            <div><p>Alerts recorded</p><strong>{data.alerts.length}</strong></div>
+            <span className="stat-caption">Alerts received by the rule engine</span>
+          </article>
+        </section>
+
+        <section className="dashboard-section">
+          <div className="dashboard-section-heading">
+            <div>
+              <p className="dashboard-eyebrow">LIVE INVENTORY</p>
+              <h2>Sensor streams</h2>
+            </div>
+            <span>{data.sensors.length} {data.sensors.length === 1 ? 'sensor' : 'sensors'}</span>
+          </div>
+          {data.sensors.length ? (
+            <div className="sensor-grid">
+              {data.sensors.map((sensor) => (
+                <article className="sensor-card" key={sensor.sensorId}>
+                  <div className="sensor-card-top">
+                    <span className="sensor-indicator" />
+                    <span className="sensor-type">{sensor.deviceType || 'generic'}</span>
+                  </div>
+                  <h3>{sensor.sensorId}</h3>
+                  <p className="sensor-value">
+                    {sensor.lastValue ?? '—'} <span>{sensor.unit || ''}</span>
+                  </p>
+                  <div className="sensor-card-footer">
+                    <span>{(sensor.count || 0).toLocaleString()} readings</span>
+                    <span>Last seen {formatTime(sensor.lastSeen)}</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="dashboard-empty">
+              {loading ? 'Loading sensor streams…' : 'No sensor data yet. Start a sensor or send telemetry to see it here.'}
+            </div>
+          )}
+        </section>
+
+        <section className="dashboard-section readings-section">
+          <div className="dashboard-section-heading">
+            <div>
+              <p className="dashboard-eyebrow">LATEST ACTIVITY</p>
+              <h2>Recent readings</h2>
+            </div>
+            <a href="/studio">Open Rule Studio <span aria-hidden="true">→</span></a>
+          </div>
+          <div className="readings-table-wrap">
+            <table className="readings-table">
+              <thead>
+                <tr><th>Sensor</th><th>Value</th><th>Device</th><th>Received</th></tr>
+              </thead>
+              <tbody>
+                {data.readings.map((reading, index) => (
+                  <tr key={reading._id || `${reading.metadata?.sensorId}-${reading.timestamp}-${index}`}>
+                    <td>{reading.metadata?.sensorId || 'Unknown sensor'}</td>
+                    <td className="reading-value">
+                      {reading.value ?? '—'} <span>{reading.metadata?.unit || ''}</span>
+                    </td>
+                    <td>{reading.metadata?.deviceType || 'generic'}</td>
+                    <td>{formatTime(reading.timestamp)}</td>
+                  </tr>
+                ))}
+                {!data.readings.length && (
+                  <tr><td colSpan="4" className="table-empty">
+                    {loading ? 'Loading readings…' : 'No telemetry readings available.'}
+                  </td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
