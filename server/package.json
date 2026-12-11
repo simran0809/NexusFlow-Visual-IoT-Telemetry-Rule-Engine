@@ -1,0 +1,23 @@
+{
+  "name": "vgb-server",
+  "version": "1.0.0",
+  "description": "NexusFlow backend: Express telemetry ingestion, rule engine, and MongoDB Time-Series storage",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "mock": "node scripts/mockSensor.js"
+  },
+  "dependencies": {
+    "mongodb-memory-server": "^8.13.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "mongodb": "^6.8.0",
+    "rxjs": "^7.8.1",
+    "socket.io": "^4.7.5"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^10.4.3"
+  }
+}
