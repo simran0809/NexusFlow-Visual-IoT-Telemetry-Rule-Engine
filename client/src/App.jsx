@@ -356,13 +356,13 @@ export default function App() {
           deleteKeyCode={['Backspace', 'Delete']}
           fitView
         >
-          <Background gap={22} size={1.2} color="#1e293b" />
+          <Background gap={22} size={1.2} color="#26364f" />
           <Controls />
           <MiniMap
             pannable
             zoomable
             nodeColor={(n) =>
-              n.type === 'dataSource' ? '#22d3ee' : n.type === 'math' ? '#a78bfa' : '#fb923c'
+              n.type === 'dataSource' ? '#38bdf8' : n.type === 'math' ? '#a78bfa' : '#fbbf24'
             }
           />
         </ReactFlow>
