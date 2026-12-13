@@ -608,10 +608,12 @@ button.danger:hover {
 
 /* ---------- Telemetry Dashboard ---------- */
 .dashboard-page {
+  --accent-cyan: #5eead4;
+  --accent-violet: #93c5fd;
   min-height: 100%;
   background:
-    radial-gradient(ellipse at 10% 0%, rgba(56, 189, 248, 0.09), transparent 34%),
-    radial-gradient(ellipse at 90% 30%, rgba(167, 139, 250, 0.07), transparent 36%),
+    radial-gradient(ellipse at 10% 0%, rgba(45, 212, 191, 0.1), transparent 34%),
+    radial-gradient(ellipse at 90% 30%, rgba(96, 165, 250, 0.08), transparent 36%),
     var(--bg-void);
 }
 
@@ -746,8 +748,8 @@ button.danger:hover {
   border-radius: 10px;
   font-size: 20px;
 }
-.stat-cyan { color: var(--accent-cyan); background: rgba(56, 189, 248, 0.12); }
-.stat-violet { color: var(--accent-violet); background: rgba(167, 139, 250, 0.13); }
+.stat-cyan { color: var(--accent-cyan); background: rgba(45, 212, 191, 0.13); }
+.stat-violet { color: var(--accent-violet); background: rgba(96, 165, 250, 0.13); }
 .stat-amber { color: var(--accent-amber); background: rgba(251, 191, 36, 0.13); }
 .dashboard-stat p { margin: 0 0 5px; color: var(--text-muted); font-size: 11px; }
 .dashboard-stat strong { font: 600 25px var(--font-mono); letter-spacing: -0.04em; }
@@ -769,7 +771,7 @@ button.danger:hover {
   font-size: 11px;
   text-decoration: none;
 }
-.dashboard-section-heading > a:hover { color: #bae6fd; }
+.dashboard-section-heading > a:hover { color: #99f6e4; }
 
 .sensor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 12px; }
 .sensor-card {
