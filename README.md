@@ -5,6 +5,12 @@
 
 NexusFlow provides a visual interface for building telemetry pipelines and evaluating alert rules without changing backend application code.
 
+## Key capabilities
+- Ingest single readings or batches of up to 5000 telemetry samples
+- Build, validate, and dry-run rules from a visual node canvas
+- Monitor sensor streams, alerts, audit history, and live WebSocket events
+- Run locally with MongoDB or resettable in-memory storage
+
 ## Prerequisites
 - Node.js 18+
 - MongoDB 5.0+ running locally (`mongodb://127.0.0.1:27017`) or a MongoDB Atlas URI; alternatively, use the in-memory database for local development
