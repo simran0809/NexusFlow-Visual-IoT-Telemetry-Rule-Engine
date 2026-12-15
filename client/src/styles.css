@@ -176,7 +176,7 @@ button, .btn {
   color: var(--text-main);
   cursor: pointer;
   text-align: center;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
 button:hover:not(:disabled), .btn:hover {
@@ -185,6 +185,14 @@ button:hover:not(:disabled), .btn:hover {
 }
 
 button:disabled { opacity: 0.6; cursor: wait; }
+
+button:focus-visible,
+.btn:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 3px;
+}
 
 button.btn-accent {
   background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(167, 139, 250, 0.22));
@@ -618,13 +626,17 @@ button.danger:hover {
 }
 
 .dashboard-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   min-height: 72px;
   padding: 0 5.5%;
   display: flex;
   align-items: center;
   gap: 48px;
   border-bottom: 1px solid var(--border-subtle);
-  background: rgba(8, 14, 26, 0.82);
+  background: rgba(8, 14, 26, 0.9);
+  backdrop-filter: blur(16px);
 }
 
 .dashboard-brand {
@@ -738,6 +750,12 @@ button.danger:hover {
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
   background: linear-gradient(145deg, rgba(20, 29, 49, 0.9), rgba(11, 17, 30, 0.9));
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.dashboard-stat:hover {
+  transform: translateY(-2px);
+  border-color: rgba(94, 234, 212, 0.38);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
 }
 .stat-icon {
   grid-row: span 2;
@@ -780,6 +798,12 @@ button.danger:hover {
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   background: rgba(14, 21, 37, 0.84);
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+.sensor-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(94, 234, 212, 0.38);
+  background: rgba(18, 30, 47, 0.96);
 }
 .sensor-card-top { display: flex; align-items: center; justify-content: space-between; }
 .sensor-indicator {
@@ -844,6 +868,8 @@ button.danger:hover {
   text-transform: uppercase;
 }
 .readings-table td { color: #cbd5e1; font-size: 11px; }
+.readings-table tbody tr:not(:last-child) td { transition: background 140ms ease; }
+.readings-table tbody tr:hover td { background: rgba(94, 234, 212, 0.045); }
 .readings-table td:first-child { font-family: var(--font-mono); }
 .readings-table tr:last-child td { border-bottom: 0; }
 .readings-table .reading-value { color: var(--text-main); font-family: var(--font-mono); }
@@ -875,4 +901,15 @@ button.danger:hover {
   .dashboard-header-actions { margin-left: 0; }
   .dashboard-intro { align-items: flex-start; flex-direction: column; gap: 12px; }
   .sensor-card-footer { font-size: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
