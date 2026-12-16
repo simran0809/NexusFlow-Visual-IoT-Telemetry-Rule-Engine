@@ -883,6 +883,93 @@ button.danger:hover {
 .studio-dashboard-link:hover { color: #bae6fd; }
 
 @media (max-width: 760px) {
+  .app {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    max-height: 40vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .canvas {
+    flex: none;
+    min-height: 65vh;
+  }
+
+  .hud-bar {
+    right: 10px;
+    left: 10px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .json-panel {
+    right: 10px;
+    left: 10px;
+    width: auto;
+  }
+
+  .inspector {
+    right: 10px;
+    left: 10px;
+    width: auto;
+  }
+
+  .live-console {
+    right: 10px;
+    left: 10px;
+  }
+}
+
+@media (max-width: 460px) {
+  .sidebar {
+    max-height: 38vh;
+    padding: 14px;
+  }
+
+  .hud-bar {
+    top: 10px;
+    padding: 6px 8px;
+  }
+
+  .hud-metrics,
+  .hud-actions {
+    gap: 5px;
+  }
+
+  .hud-actions button {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+
+  .studio-toast {
+    top: 76px;
+    width: calc(100% - 24px);
+    text-align: center;
+  }
+
+  .json-panel {
+    top: 76px;
+    bottom: 176px;
+  }
+
+  .inspector {
+    top: 76px;
+    max-height: calc(100% - 250px);
+  }
+
+  .live-console {
+    height: 146px;
+  }
+}
+
+@media (max-width: 760px) {
   .dashboard-header { min-height: 64px; padding: 0 18px; gap: 20px; }
   .dashboard-nav { gap: 14px; }
   .dashboard-nav a { font-size: 11px; }
