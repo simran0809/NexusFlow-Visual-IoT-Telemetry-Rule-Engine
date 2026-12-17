@@ -2,7 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 async function fetchJson(url) {
   const response = await fetch(url);
-  const data = await response.json();
+  const body = await response.text();
+  let data;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    throw new Error(`Invalid JSON response (${response.status})`);
+  }
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 }
@@ -79,16 +86,22 @@ export default function Dashboard() {
 
       <main className="dashboard-content">
         <section className="dashboard-intro">
-          <div>
+          <div className="dashboard-intro-copy">
             <p className="dashboard-eyebrow">NEXUSFLOW / OPERATIONS</p>
-            <h1>Telemetry dashboard</h1>
+            <h1>Telemetry at a glance</h1>
             <p className="dashboard-subtitle">
-              Monitor connected sensors, incoming readings, and alert activity.
+              A live view of your sensor fleet, incoming signals, and rule activity.
             </p>
           </div>
-          <p className="dashboard-updated">
-            {updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : 'Waiting for data'}
-          </p>
+          <div className="dashboard-intro-actions">
+            <p className="dashboard-updated">
+              <span className="updated-indicator" />
+              {updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : 'Waiting for data'}
+            </p>
+            <a className="dashboard-primary-link" href="/studio">
+              Open Rule Studio <span aria-hidden="true">↗</span>
+            </a>
+          </div>
         </section>
 
         {error && (
@@ -97,19 +110,25 @@ export default function Dashboard() {
           </div>
         )}
 
+        <div className={`dashboard-sync-bar${error ? ' dashboard-sync-error' : ''}`} role="status">
+          <span className="sync-indicator" />
+          <strong>{error ? 'Telemetry connection needs attention' : loading ? 'Syncing telemetry' : 'Live telemetry connected'}</strong>
+          <span className="sync-detail">{error ? 'Live sync resumes when the API is reachable' : 'Dashboard refreshes every 30 seconds'}</span>
+        </div>
+
         <section className="dashboard-stats" aria-label="Telemetry summary">
           <article className="dashboard-stat">
-            <span className="stat-icon stat-cyan">◉</span>
-            <div><p>Connected sensors</p><strong>{data.sensors.length}</strong></div>
+            <span className="stat-icon stat-cyan" aria-hidden="true">◉</span>
+            <div><p>Connected sensors</p><strong>{data.sensors.length.toLocaleString()}</strong></div>
             <span className="stat-caption">Unique sensor streams</span>
           </article>
           <article className="dashboard-stat">
-            <span className="stat-icon stat-violet">⌁</span>
+            <span className="stat-icon stat-violet" aria-hidden="true">⌁</span>
             <div><p>Telemetry readings</p><strong>{totalReadings.toLocaleString()}</strong></div>
             <span className="stat-caption">Readings stored across sensors</span>
           </article>
           <article className="dashboard-stat">
-            <span className="stat-icon stat-amber">!</span>
+            <span className="stat-icon stat-amber" aria-hidden="true">!</span>
             <div><p>Alerts recorded</p><strong>{data.alerts.length}</strong></div>
             <span className="stat-caption">Alerts received by the rule engine</span>
           </article>
@@ -128,7 +147,10 @@ export default function Dashboard() {
               {data.sensors.map((sensor) => (
                 <article className="sensor-card" key={sensor.sensorId}>
                   <div className="sensor-card-top">
-                    <span className="sensor-indicator" />
+                    <span className="sensor-health">
+                      <span className="sensor-indicator" />
+                      <span>TRACKED</span>
+                    </span>
                     <span className="sensor-type">{sensor.deviceType || 'generic'}</span>
                   </div>
                   <h3>{sensor.sensorId}</h3>
