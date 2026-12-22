@@ -20,6 +20,13 @@ function formatTime(value) {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
 }
 
+function describeAlert(alert) {
+  if (alert.error) return alert.error;
+  if (typeof alert.payload === 'string') return alert.payload;
+  const detail = alert.payload?.message ?? alert.payload?.value ?? alert.payload?.sensorId;
+  return detail == null ? 'Rule action triggered' : String(detail);
+}
+
 export default function Dashboard() {
   const [data, setData] = useState({ sensors: [], readings: [], alerts: [] });
   const [loading, setLoading] = useState(true);
@@ -203,6 +210,48 @@ export default function Dashboard() {
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section className="dashboard-section alerts-section">
+          <div className="dashboard-section-heading">
+            <div>
+              <p className="dashboard-eyebrow">RULE ENGINE</p>
+              <h2>Recent alerts</h2>
+            </div>
+            <span>{data.alerts.length} {data.alerts.length === 1 ? 'alert' : 'alerts'}</span>
+          </div>
+          {data.alerts.length ? (
+            <div className="alert-list">
+              {data.alerts.slice(0, 6).map((alert, index) => {
+                const status = String(alert.status || 'pending').toLowerCase();
+                const statusTone = status === 'failed'
+                  ? 'alert-status-failed'
+                  : status === 'pending' || status === 'retrying'
+                    ? 'alert-status-pending'
+                    : 'alert-status-ok';
+                return (
+                  <article className="alert-item" key={alert._id || `${alert.ruleId}-${alert.nodeId}-${alert.timestamp}-${index}`}>
+                    <span className={`alert-status ${statusTone}`}>
+                      <span />
+                      {status}
+                    </span>
+                    <div className="alert-details">
+                      <strong>{alert.ruleId || 'Unknown rule'}</strong>
+                      <span>{describeAlert(alert)}</span>
+                    </div>
+                    <span className="alert-node">{alert.nodeId || '—'}</span>
+                    <time className="alert-time" dateTime={alert.timestamp || undefined}>
+                      {formatTime(alert.timestamp)}
+                    </time>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="dashboard-empty">
+              {loading ? 'Loading alerts…' : 'No alerts recorded. Triggered rule actions will appear here.'}
+            </div>
+          )}
         </section>
       </main>
     </div>
