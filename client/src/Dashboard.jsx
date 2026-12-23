@@ -81,7 +81,7 @@ export default function Dashboard() {
           <a href="/studio">Rule Studio</a>
         </nav>
         <div className="dashboard-header-actions">
-          <span className={`service-status ${error ? 'service-offline' : ''}`}>
+          <span className={`service-status ${error ? 'service-offline' : loading ? 'service-loading' : 'service-online'}`}>
             <span />
             {error ? 'API unavailable' : loading ? 'Connecting…' : 'System online'}
           </span>
@@ -117,7 +117,7 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className={`dashboard-sync-bar${error ? ' dashboard-sync-error' : ''}`} role="status">
+        <div className={`dashboard-sync-bar${error ? ' dashboard-sync-error' : loading ? ' dashboard-sync-loading' : ''}`} role="status">
           <span className="sync-indicator" />
           <strong>{error ? 'Telemetry connection needs attention' : loading ? 'Syncing telemetry' : 'Live telemetry connected'}</strong>
           <span className="sync-detail">{error ? 'Live sync resumes when the API is reachable' : 'Dashboard refreshes every 30 seconds'}</span>
